@@ -198,6 +198,29 @@ test('Sites search reports visible guarded sites and suggestions separately', as
   await options.close();
 });
 
+test('Escape closes each Security panel and returns focus to its toggle', async () => {
+  const options = await optionsPage();
+  for (const which of ['when', 'pin']) {
+    const toggle = options.locator(`#${which}-toggle`);
+    const panel = options.locator(`#${which}-panel`);
+    await expect(toggle).toBeVisible();
+    await toggle.focus();
+    await options.keyboard.press('Enter');
+    await expect(panel).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    if (which === 'pin') {
+      const pinInput = options.locator('#pin-new');
+      await pinInput.focus();
+      await expect(pinInput).toBeFocused();
+    }
+    await options.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeFocused();
+  }
+  await options.close();
+});
+
 test('Escape in the Sites search box clears the query and brings back the rows and suggestions, and the field keeps focus', async () => {
   const options = await optionsPage();
   // A built-in site switched on is a guarded row to hide; Telegram is not listed yet, so it is one of the popular sites.
@@ -232,7 +255,7 @@ test('pressing / on Settings focuses the Sites search without inserting a slash,
   await expect(gmail).toBeVisible();
 
   // Press `/` with the page focused: cursor lands in #site-search and the slash is kept out of the field.
-  await options.locator('h1').click();
+  await options.locator('#status-heading').click();
   await expect(search).not.toBeFocused();
   await options.keyboard.press('/');
   await expect(search).toBeFocused();

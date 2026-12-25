@@ -678,7 +678,16 @@ function setPanel(which: 'when' | 'pin', open: boolean): void {
   else { renderPin(); }
 }
 for (const which of ['when', 'pin'] as const) {
-  $(`${which}-toggle`).addEventListener('click', () => setPanel(which, $(`${which}-toggle`).getAttribute('aria-expanded') !== 'true'));
+  const toggle = $(`${which}-toggle`);
+  const panel = $(`${which}-panel`);
+  toggle.addEventListener('click', () => setPanel(which, toggle.getAttribute('aria-expanded') !== 'true'));
+  const closeOnEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || panel.hidden || e.defaultPrevented) return;
+    setPanel(which, false);
+    toggle.focus();
+  };
+  toggle.addEventListener('keydown', closeOnEscape);
+  panel.addEventListener('keydown', closeOnEscape);
 }
 $('monitor').addEventListener('change', (ev) => {
   void change({ type: 'guard:set', mode: (ev.target as HTMLInputElement).checked ? 'monitor' : 'enforce' });
