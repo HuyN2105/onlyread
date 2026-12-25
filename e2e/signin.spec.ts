@@ -126,6 +126,11 @@ test('signed in to Pro, the settings page sends to the account page; with Pro ou
   await expect(options.locator('#account-sites .site-row[data-id="crm.example.com"] .saving')).toBeVisible(); // waits for Pro
   await expect(options.locator('#add-result')).toBeEmpty(); // the row sliding in says it
   await expect(options.locator('#account-sites .site-row[data-id="crm.example.com"] .icon-btn.danger')).toBeDisabled();
+  // Adding the same host again while it is already in the Pro list stays silent with one row.
+  await options.locator('#add-host').fill('crm.example.com');
+  await options.locator('#add').click();
+  await expect(options.locator('#add-result')).toBeEmpty();
+  await expect(options.locator('#account-sites .site-row[data-id="crm.example.com"]')).toHaveCount(1);
   // Pro back: the change goes, and the page is cut short again.
   await mock({ down: false });
   await options.evaluate(() => chrome.runtime.sendMessage({ type: 'cloud:sync', reason: 'test' }));

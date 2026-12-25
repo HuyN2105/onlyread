@@ -240,6 +240,9 @@ document.addEventListener('keydown', (e) => {
  *  row never vanishes under the click that switched it. */
 const shownBuiltins = new Set<string>();
 
+/** The sites last rendered, so the add box can tell a host already in this browser's list from a new one. */
+let lastSites: SiteView[] = [];
+
 /** Whether a site is in this browser's list: every site added here, and a built-in only once it is switched on (added
  *  by its address, or from the popup); the others wait to be added like any site. */
 const listed = (s: SiteView): boolean => !s.builtin || s.enabled || shownBuiltins.has(s.id);
@@ -260,6 +263,7 @@ function sitesEmptyState(): HTMLElement {
 /** Two groups, each with the built-in sites first, then the ones added: a fixed order, so rows never jump when
  *  switched. A site the account guards sits under the account whatever this browser says about it. */
 function renderSites(sites: SiteView[], signedIn: boolean): void {
+  lastSites = sites;
   const ordered = [...sites.filter((s) => s.builtin), ...sites.filter((s) => !s.builtin)];
   const of = (section: Section) => ordered.filter((s) => Boolean(s.account) === (section === 'account'));
   const account = of('account').map((s) => siteRow(s, 'account'));
@@ -697,6 +701,7 @@ const addInput = $<HTMLInputElement>('add-host');
 async function addSite(): Promise<void> {
   const host = addInput.value.trim().replace(/^https?:\/\//, '').split('/')[0] ?? '';
   if (!host) return;
+  const before = lastSites;
   let r: SiteView[] | { ok: false; error: string } | undefined;
   // A host the background refuses (not a host, a public suffix) comes back as an error, not a lock: say why here.
   try { r = await change<SiteView[] | { ok: false; error: string }>({ type: 'site:add', host, ...addScope() }); } catch (err) { addNote(err instanceof Error ? err.message : String(err), 'err', 'browser'); return; }
@@ -704,13 +709,18 @@ async function addSite(): Promise<void> {
   if (!Array.isArray(r)) { addNote(r.error, 'err', 'browser'); return; }
   addInput.value = '';
   // A host a verified site covers switches that site on rather than adding a copy: say so.
-  const h = host.toLowerCase().replace(/^www\./, '');
+  const rawHost = host.toLowerCase();
+  let h: string;
+  try { h = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(rawHost) ? rawHost : `https://${rawHost}`).hostname.replace(/^www\./, ''); } catch { h = rawHost.replace(/^www\./, ''); }
   const covered = r.find((s) => s.builtin && s.domains.some((d) => h === d || h.endsWith(`.${d}`) || d.endsWith(`.${h}`)));
-  if (covered) addNote(`${host} is covered by ${covered.name}, a verified site. It is switched on.`, 'ok', 'browser');
-  // In Pro mode the row sliding in says it: no words.
+  const id = covered?.id ?? h;
+  const already = before.some((s) => s.id === id && !s.account && s.enabled);
+  // In Pro mode the row sliding in says it: no words, except when a verified site covers the host.
+  if (covered && !already) addNote(`${host} is covered by ${covered.name}, a verified site. It is switched on.`, 'ok', 'browser');
   else if (pro) addNote('', '', 'browser');
+  else if (already) addNote(`${host} is already guarded. Nothing changed.`, '', 'browser');
   else addNote(`${host} added. It is guarded by the AI judge alone.`, '', 'browser');
-  const added = document.querySelector<HTMLElement>(`.site-row[data-id="${CSS.escape(covered?.id ?? h)}"]`);
+  const added = document.querySelector<HTMLElement>(`.site-row[data-id="${CSS.escape(id)}"]`);
   if (added) { added.classList.add('enter'); added.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }); }
 }
 $('add').addEventListener('click', () => void addSite());

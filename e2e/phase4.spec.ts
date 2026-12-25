@@ -321,3 +321,23 @@ test('a save on the account page reaches this browser on its own: the page pings
   expect((await h.status()).targetDomains).not.toContain('unpinged.example');
   await elsewhere.close();
 });
+
+test('the add box says a host is already guarded when it was already in this browser\'s list', async () => {
+  const options = await optionsPage();
+  const addInput = options.locator('#add-host');
+  const addButton = options.locator('#add');
+  const result = options.locator('#add-result');
+  const row = options.locator('#sites .site-row[data-id="repeat.example.com"]');
+
+  await addInput.fill('repeat.example.com');
+  await addButton.click();
+  await expect(result).toHaveText('repeat.example.com added. It is guarded by the AI judge alone.');
+  await expect(row).toHaveCount(1);
+
+  await addInput.fill('repeat.example.com');
+  await addButton.click();
+  await expect(result).toHaveText('repeat.example.com is already guarded. Nothing changed.');
+  await expect(row).toHaveCount(1);
+
+  await options.close();
+});
